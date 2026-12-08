@@ -1,0 +1,93 @@
+<div class="page">
+  <cg-page-header icon="siren" path="alerts" command="tail -f threats.log" title="Threat Alerts Center"
+                  subtitle="Suivez les menaces détectées sur vos analyses et les alertes globales de veille." />
+
+  @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+
+  @if (stats(); as s) {
+    <div class="grid grid-4">
+      <cg-stat-card icon="bell" [value]="s.total" label="Alertes au total" />
+      <cg-stat-card icon="clock" [value]="s.open" label="Alertes ouvertes" />
+      <cg-stat-card icon="check-circle" [value]="s.byStatus['RESOLVED'] ?? 0" label="Alertes résolues" />
+      <cg-stat-card icon="gauge" [value]="s.averageRisk + '/100'" label="Risque moyen" />
+    </div>
+
+    <div class="grid grid-2">
+      <!-- 2. Classification des attaques -->
+      <section class="card">
+        <div class="card-header"><h2>Classification des attaques</h2></div>
+        <cg-bar-list [items]="categoryBars()" />
+      </section>
+      <!-- 3. Évaluation des risques -->
+      <section class="card">
+        <div class="card-header"><h2>Évaluation des risques</h2></div>
+        <cg-bar-list [items]="severityBars()" />
+      </section>
+    </div>
+  }
+
+  <!-- 1. Liste des menaces + 4. Gestion des alertes -->
+  <section class="card">
+    <div class="card-header"><h2>Liste des menaces</h2><span class="muted small">{{ alerts().length }} alerte(s)</span></div>
+    <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+      <label class="field">Catégorie
+        <select name="category" [(ngModel)]="filters.category" (change)="load()">
+          <option value="">Toutes</option>
+          @for (c of categories; track c) { <option [value]="c">{{ CATEGORY_LABELS[c] }}</option> }
+        </select>
+      </label>
+      <label class="field">Gravité
+        <select name="severity" [(ngModel)]="filters.severity" (change)="load()">
+          <option value="">Toutes</option>
+          @for (s of severities; track s) { <option [value]="s">{{ RISK_LABELS[s] }}</option> }
+        </select>
+      </label>
+      <label class="field">Statut
+        <select name="status" [(ngModel)]="filters.status" (change)="load()">
+          <option value="">Tous</option>
+          @for (s of statuses; track s) { <option [value]="s">{{ STATUS_LABELS[s] }}</option> }
+        </select>
+      </label>
+    </div>
+
+    <div class="stack">
+      @for (a of alerts(); track a.id) {
+        <article class="alert-item" [class.selected]="expanded() === a.id" [style.--sev]="RISK_COLORS[a.severity]">
+          <header (click)="toggle(a.id)">
+            <div class="stack" style="gap: 4px">
+              <strong>{{ a.title }}</strong>
+              <div class="row small muted">
+                <span class="badge">{{ a.category | label:CATEGORY_LABELS }}</span>
+                <span class="badge">{{ a.status | label:STATUS_LABELS }}</span>
+                @if (a.global) { <span class="badge cyan"><cg-icon name="globe" [size]="12" />Veille globale</span> }
+                <span>{{ a.createdAt | date:'short' }}</span>
+                <span class="mono">src={{ a.source }}</span>
+              </div>
+            </div>
+            <div class="row"><span class="small muted num">{{ a.riskScore }}/100</span><cg-risk-badge [level]="a.severity" /><cg-icon [name]="expanded() === a.id ? 'chevron-left' : 'chevron-right'" [size]="16" class="muted" /></div>
+          </header>
+          @if (expanded() === a.id) {
+            <p class="small">{{ a.description }}</p>
+            <div class="small reco"><cg-icon name="shield-check" [size]="16" /><span><strong>Recommandation :</strong> {{ a.recommendation }}</span></div>
+            <div class="row small">
+              @if (a.mitreTechniqueId) { <a routerLink="/mitre" [queryParams]="{ technique: a.mitreTechniqueId }" class="row" style="gap:6px"><cg-icon name="target" [size]="14" />MITRE {{ a.mitreTechniqueId }}</a> }
+              @if (a.relatedCveId) { <a [routerLink]="['/vulnerabilities', a.relatedCveId]" class="row" style="gap:6px"><cg-icon name="bug" [size]="14" />{{ a.relatedCveId }}</a> }
+            </div>
+            @if (canManage(a)) {
+              <div class="row">
+                @if (a.status !== 'IN_PROGRESS') { <button class="btn secondary sm" type="button" (click)="setStatus(a, 'IN_PROGRESS')"><cg-icon name="eye" [size]="14" />Prendre en charge</button> }
+                @if (a.status !== 'RESOLVED') { <button class="btn sm" type="button" (click)="setStatus(a, 'RESOLVED')"><cg-icon name="check" [size]="14" />Résolue</button> }
+                @if (a.status !== 'DISMISSED') { <button class="btn ghost sm" type="button" (click)="setStatus(a, 'DISMISSED')"><cg-icon name="x" [size]="14" />Ignorer</button> }
+                @if (a.status !== 'NEW') { <button class="btn ghost sm" type="button" (click)="setStatus(a, 'NEW')"><cg-icon name="refresh" [size]="14" />Rouvrir</button> }
+                <span class="spacer"></span>
+                <button class="btn danger sm" type="button" (click)="remove(a)"><cg-icon name="trash" [size]="14" />Supprimer</button>
+              </div>
+            } @else {
+              <p class="small muted">Alerte de veille globale : gérée par les administrateurs.</p>
+            }
+          }
+        </article>
+      } @empty { <div class="empty">Aucune alerte ne correspond aux filtres</div> }
+    </div>
+  </section>
+</div>

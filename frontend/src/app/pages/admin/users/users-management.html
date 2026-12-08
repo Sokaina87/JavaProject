@@ -1,0 +1,82 @@
+<div class="page">
+  <cg-page-header icon="users" path="admin/users" command="cat /etc/passwd" title="Gestion des utilisateurs"
+                  subtitle="Créez des comptes, attribuez les rôles et contrôlez l'accès à la plateforme.">
+    <button class="btn" type="button" (click)="openCreate()"><cg-icon name="user-plus" [size]="16" />Nouvel utilisateur</button>
+  </cg-page-header>
+
+  @if (message()) { <div class="alert-box success"><cg-icon name="check-circle" [size]="16" />{{ message() }}</div> }
+  @if (error() && !showForm()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+
+  <section class="card">
+    <form class="row" (ngSubmit)="load()">
+      <input name="q" [(ngModel)]="filters.q" placeholder="Rechercher par nom, email ou entreprise…" style="flex: 1; min-width: 220px">
+      <select name="role" [(ngModel)]="filters.role" (change)="load()" style="width: 170px">
+        <option value="">Tous les rôles</option>
+        <option value="CLIENT">Clients</option>
+        <option value="ADMIN">Administrateurs</option>
+      </select>
+      <select name="enabled" [(ngModel)]="filters.enabled" (change)="load()" style="width: 170px">
+        <option value="">Tous les statuts</option>
+        <option value="true">Actifs</option>
+        <option value="false">Désactivés</option>
+      </select>
+      <button class="btn secondary" type="submit"><cg-icon name="search" [size]="16" />Filtrer</button>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Utilisateur</th><th>Entreprise</th><th>Rôle</th><th>Statut</th><th>2FA</th><th>Inscription</th><th>Dernière connexion</th><th></th></tr></thead>
+        <tbody>
+          @for (u of users(); track u.id) {
+            <tr>
+              <td><strong>{{ u.fullName }}</strong><br><span class="small muted mono">{{ u.email }}</span></td>
+              <td class="small">{{ u.company || '—' }}</td>
+              <td><span class="badge" [class.accent]="u.role === 'ADMIN'" [class.cyan]="u.role !== 'ADMIN'"><cg-icon [name]="u.role === 'ADMIN' ? 'terminal' : 'user'" [size]="12" />{{ u.role === 'ADMIN' ? 'Admin' : 'Client' }}</span></td>
+              <td><span class="badge" [style.color]="u.enabled ? 'var(--accent)' : 'var(--text-muted)'"><cg-icon [name]="u.enabled ? 'check-circle' : 'pause'" [size]="12" />{{ u.enabled ? 'Actif' : 'Désactivé' }}</span></td>
+              <td class="small">@if (u.twoFactorEnabled) { <cg-icon name="shield-check" [size]="16" class="accent" /> } @else { <span class="muted">—</span> }</td>
+              <td class="small">{{ u.createdAt | date:'shortDate' }}</td>
+              <td class="small">{{ u.lastLogin ? (u.lastLogin | date:'short') : 'Jamais' }}</td>
+              <td>
+                <div class="row" style="flex-wrap: nowrap">
+                  <button class="btn ghost sm icon-only" type="button" (click)="openEdit(u)" title="Modifier" aria-label="Modifier"><cg-icon name="pencil" [size]="15" /></button>
+                  @if (!isSelf(u)) {
+                    <button class="btn secondary sm" type="button" (click)="toggleEnabled(u)" [title]="u.enabled ? 'Désactiver' : 'Activer'"><cg-icon [name]="u.enabled ? 'pause' : 'power'" [size]="14" />{{ u.enabled ? 'Désactiver' : 'Activer' }}</button>
+                    <button class="btn danger sm icon-only" type="button" (click)="remove(u)" title="Supprimer" aria-label="Supprimer"><cg-icon name="trash" [size]="15" /></button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty { <tr><td colspan="8" class="empty">Aucun utilisateur</td></tr> }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (showForm()) {
+  <div class="modal-backdrop" (click)="showForm.set(false)">
+    <form class="card modal" (click)="$event.stopPropagation()" (ngSubmit)="save()">
+      <div class="card-header">
+        <h2>{{ editing() ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur' }}</h2>
+        <button class="btn ghost sm icon-only" type="button" (click)="showForm.set(false)" aria-label="Fermer"><cg-icon name="x" [size]="16" /></button>
+      </div>
+      @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+      <label class="field">Nom complet *<input name="fullName" [(ngModel)]="form.fullName" required></label>
+      <label class="field">Email *<input type="email" name="email" [(ngModel)]="form.email" required [disabled]="!!editing()"></label>
+      @if (!editing()) {
+        <label class="field">Mot de passe initial * (8 caractères min.)<input type="password" name="password" [(ngModel)]="form.password" required autocomplete="new-password"></label>
+      }
+      <label class="field">Entreprise<input name="company" [(ngModel)]="form.company"></label>
+      <label class="field">Rôle
+        <select name="role" [(ngModel)]="form.role" [disabled]="!!editing() && isSelf(editing()!)">
+          <option value="CLIENT">Client</option>
+          <option value="ADMIN">Administrateur</option>
+        </select>
+      </label>
+      <div class="row">
+        <button class="btn" type="submit">{{ editing() ? 'Enregistrer' : 'Créer le compte' }}</button>
+        <button class="btn ghost" type="button" (click)="showForm.set(false)">Annuler</button>
+      </div>
+    </form>
+  </div>
+}

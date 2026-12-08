@@ -1,0 +1,197 @@
+<div class="page">
+  <cg-page-header icon="lightbulb" path="recommendations" command="./advise --personalized" title="Recommandations"
+                  subtitle="Votre plan d'action de sécurité, calculé à partir de votre profil, de vos analyses et de la veille sur les menaces.">
+    <button class="btn secondary" type="button" (click)="load()"><cg-icon name="refresh" [size]="16" />Recalculer</button>
+  </cg-page-header>
+
+  @if (message()) { <div class="alert-box success"><cg-icon name="check-circle" [size]="16" />{{ message() }}</div> }
+  @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+
+  @if (report(); as r) {
+    <!-- Indicateurs -->
+    <div class="grid grid-4">
+      <cg-stat-card icon="lightbulb" [value]="r.active.length" label="Recommandations actives" />
+      <cg-stat-card icon="alert-triangle" [value]="urgent()" label="Urgentes (priorité ≥ 80)" />
+      <cg-stat-card icon="check-circle" [value]="applied()" label="Appliquées" />
+      <cg-stat-card icon="gauge" [value]="r.completionRate + ' %'" label="Taux d'application" />
+    </div>
+
+    <div class="top-grid">
+      <!-- Indice de protection -->
+      <section class="card">
+        <div class="card-header"><h2>Indice de protection</h2><cg-icon name="shield" class="accent" /></div>
+        <div class="index">
+          <cg-score-gauge [value]="r.protectionIndex" caption="/ 100" />
+          <div class="stack" style="gap: 8px">
+            <strong class="posture">{{ posture().label }}</strong>
+            <p class="small muted">{{ posture().text }}</p>
+            <p class="small muted mono">calculé le {{ r.generatedAt | date:'short' }}</p>
+          </div>
+        </div>
+        <div class="engine small">
+          <span class="mono accent">// moteur hybride</span>
+          <ul class="clean">
+            <li><cg-icon name="user" [size]="14" />Règles sur votre profil</li>
+            <li><cg-icon name="eye" [size]="14" />Vos analyses emails & URLs</li>
+            <li><cg-icon name="bug" [size]="14" />CVE ↔ vos technologies</li>
+            <li><cg-icon name="target" [size]="14" />Mesures MITRE ATT&amp;CK</li>
+            <li><cg-icon name="users" [size]="14" />Tendances de la plateforme</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Parc technologique -->
+      <section class="card">
+        <div class="card-header"><h2>Mon parc technologique</h2><cg-icon name="cpu" class="accent" /></div>
+        <p class="small muted">Déclarez les systèmes et logiciels que vous utilisez : le moteur croise cette liste avec la base NVD pour vous signaler les CVE qui vous concernent.</p>
+        <div class="chips-row">
+          @for (t of r.technologies; track t) {
+            <span class="tech-chip">
+              <cg-icon name="terminal" [size]="13" />{{ t }}
+              <button type="button" (click)="removeTech(t)" [disabled]="busy() === 'tech'" [attr.aria-label]="'Retirer ' + t"><cg-icon name="x" [size]="13" /></button>
+            </span>
+          } @empty { <span class="small muted">Aucune technologie déclarée.</span> }
+        </div>
+        <form class="row" (ngSubmit)="addTech()">
+          <span class="tech-input"><cg-icon name="plus" [size]="16" />
+            <input name="tech" [(ngModel)]="newTech" placeholder="ex. apache, windows, wordpress…" autocomplete="off" spellcheck="false">
+          </span>
+          <button class="btn" type="submit" [disabled]="busy() === 'tech' || newTech.trim().length < 2">Ajouter</button>
+        </form>
+        @if (suggestions().length) {
+          <div>
+            <span class="small muted mono">suggestions :</span>
+            <div class="chips-row" style="margin-top: 6px">
+              @for (s of suggestions(); track s) {
+                <button type="button" class="suggest" (click)="addTech(s)" [disabled]="busy() === 'tech'">+ {{ s }}</button>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+
+    <!-- Plan d'action -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Plan d'action priorisé</h2>
+        <span class="muted small">{{ visible().length }} recommandation(s)</span>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" [class.active]="filter() === 'ALL'" [attr.aria-selected]="filter() === 'ALL'" (click)="filter.set('ALL')">
+          <cg-icon name="layers" [size]="15" />Toutes<span class="count">{{ r.active.length }}</span>
+        </button>
+        @for (c of categories; track c) {
+          <button type="button" role="tab" [class.active]="filter() === c" [attr.aria-selected]="filter() === c" (click)="filter.set(c)" [disabled]="count(c) === 0">
+            <cg-icon [name]="CAT_ICONS[c]" [size]="15" />{{ CAT_LABELS[c] }}<span class="count">{{ count(c) }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="rec-list">
+        @for (rec of shown(); track rec.key; let i = $index) {
+          <article class="rec" [style.--sev]="RISK_COLORS[rec.level]" [class.open]="expanded().has(rec.key)">
+            <div class="rec-side">
+              <span class="rank mono">#{{ i + 1 }}</span>
+              <span class="rec-icon"><cg-icon [name]="rec.icon" [size]="20" /></span>
+            </div>
+            <div class="rec-body">
+              <header>
+                <div class="stack" style="gap: 6px">
+                  <div class="meta">
+                    <span class="badge cyan"><cg-icon [name]="CAT_ICONS[rec.category]" [size]="12" />{{ CAT_LABELS[rec.category] }}</span>
+                    @if (rec.source) { <span class="mono muted">src={{ rec.source }}</span> }
+                    @if (rec.autoResolve) { <span class="badge" title="Disparaît automatiquement une fois la correction faite"><cg-icon name="zap" [size]="12" />auto</span> }
+                  </div>
+                  <h3>{{ rec.title }}</h3>
+                </div>
+                <div class="prio">
+                  <span class="mono small muted">priorité</span>
+                  <strong class="num">{{ rec.priority }}</strong>
+                  <cg-risk-badge [level]="rec.level" />
+                </div>
+              </header>
+              <div class="prio-bar" aria-hidden="true"><span [style.width.%]="rec.priority"></span></div>
+
+              @if (rec.description) { <p class="small">{{ rec.description }}</p> }
+              @if (rec.reason) {
+                <div class="why small"><cg-icon name="sparkles" [size]="16" /><span><strong>Pourquoi ?</strong> {{ rec.reason }}</span></div>
+              }
+
+              @if (expanded().has(rec.key) && rec.actions.length) {
+                <ol class="steps small">
+                  @for (a of rec.actions; track $index) { <li>{{ a }}</li> }
+                </ol>
+              }
+
+              <div class="row">
+                @if (rec.actions.length) {
+                  <button class="btn ghost sm" type="button" (click)="toggle(rec.key)" [attr.aria-expanded]="expanded().has(rec.key)">
+                    <cg-icon [name]="expanded().has(rec.key) ? 'chevron-left' : 'chevron-right'" [size]="14" />
+                    {{ expanded().has(rec.key) ? 'Masquer' : 'Voir les ' + rec.actions.length + ' actions' }}
+                  </button>
+                }
+                @if (rec.link) {
+                  <a class="btn secondary sm" [routerLink]="rec.link" [queryParams]="rec.linkParams"><cg-icon name="arrow-right" [size]="14" />Agir maintenant</a>
+                }
+                <span class="spacer"></span>
+                @if (!rec.autoResolve) {
+                  <button class="btn sm" type="button" (click)="decide(rec, 'DONE')" [disabled]="busy() === rec.key"><cg-icon name="check" [size]="14" />Appliquée</button>
+                }
+                <button class="btn ghost sm" type="button" (click)="decide(rec, 'DISMISSED')" [disabled]="busy() === rec.key"><cg-icon name="x" [size]="14" />Ignorer</button>
+              </div>
+            </div>
+          </article>
+        } @empty {
+          <div class="empty">
+            <cg-icon name="shield-check" [size]="44" [stroke]="1.4" class="accent" /><br>
+            Aucune recommandation en attente{{ filter() !== 'ALL' ? ' dans cette catégorie' : '' }}. Votre posture est à jour.
+          </div>
+        }
+      </div>
+      @if (visible().length > PAGE) {
+        <button class="btn ghost sm show-more" type="button" (click)="showAll.set(!showAll())">
+          <cg-icon [name]="showAll() ? 'chevron-left' : 'chevron-right'" [size]="14" />
+          {{ showAll() ? 'Afficher les ' + PAGE + ' premières' : 'Afficher tout (' + (visible().length - PAGE) + ' de plus)' }}
+        </button>
+      }
+    </section>
+
+    <!-- Historique -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Historique des décisions</h2>
+        <button class="btn ghost sm" type="button" (click)="showHistory.set(!showHistory())">
+          <cg-icon name="history" [size]="14" />{{ showHistory() ? 'Masquer' : 'Afficher (' + r.history.length + ')' }}
+        </button>
+      </div>
+      @if (showHistory()) {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Recommandation</th><th>Catégorie</th><th>Décision</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+              @for (h of r.history; track h.key) {
+                <tr>
+                  <td>{{ h.title }}</td>
+                  <td class="small">{{ CAT_LABELS[h.category] ?? h.category }}</td>
+                  <td>
+                    @if (h.status === 'DONE') {
+                      <span class="badge accent"><cg-icon name="check-circle" [size]="12" />Appliquée</span>
+                    } @else {
+                      <span class="badge"><cg-icon name="x-circle" [size]="12" />Ignorée</span>
+                    }
+                  </td>
+                  <td class="small mono muted">{{ h.decidedAt | date:'short' }}</td>
+                  <td><button class="btn ghost sm" type="button" (click)="restore(h)" [disabled]="busy() === h.key"><cg-icon name="rotate-ccw" [size]="14" />Restaurer</button></td>
+                </tr>
+              } @empty { <tr><td colspan="5" class="empty">Aucune décision pour le moment</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  } @else if (!error()) {
+    <div class="loader"><span class="spinner"></span>calcul de vos recommandations…</div>
+  }
+</div>

@@ -1,0 +1,130 @@
+@let u = auth.user();
+<div class="card">
+  <div class="tabs" role="tablist">
+    <button type="button" [class.active]="tab() === 'info'" (click)="select('info')"><cg-icon name="user" [size]="15" />Informations</button>
+    <button type="button" [class.active]="tab() === 'edit'" (click)="select('edit')"><cg-icon name="pencil" [size]="15" />Modifier</button>
+    <button type="button" [class.active]="tab() === 'security'" (click)="select('security')"><cg-icon name="lock" [size]="15" />Sécurité</button>
+    <button type="button" [class.active]="tab() === 'prefs'" (click)="select('prefs')"><cg-icon name="sliders" [size]="15" />Préférences</button>
+  </div>
+
+  @if (message()) { <div class="alert-box success"><cg-icon name="check-circle" [size]="16" />{{ message() }}</div> }
+  @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+
+  @switch (tab()) {
+    <!-- 1. Informations personnelles -->
+    @case ('info') {
+      @if (u) {
+        <div class="form-grid">
+          <div class="stack"><span class="small muted">Nom complet</span><strong>{{ u.fullName }}</strong></div>
+          <div class="stack"><span class="small muted">Email</span><strong>{{ u.email }}</strong></div>
+          <div class="stack"><span class="small muted">Téléphone</span><strong>{{ u.phone || '—' }}</strong></div>
+          <div class="stack"><span class="small muted">Entreprise</span><strong>{{ u.company || '—' }}</strong></div>
+          <div class="stack"><span class="small muted">Fonction</span><strong>{{ u.jobTitle || '—' }}</strong></div>
+          <div class="stack"><span class="small muted">Rôle</span><span><span class="badge accent">{{ u.role === 'ADMIN' ? 'Administrateur' : 'Client' }}</span></span></div>
+          <div class="stack"><span class="small muted">Membre depuis</span><strong>{{ u.createdAt | date:'longDate' }}</strong></div>
+          <div class="stack"><span class="small muted">Dernière connexion</span><strong>{{ u.lastLogin ? (u.lastLogin | date:'medium') : '—' }}</strong></div>
+        </div>
+        <div><button class="btn secondary" type="button" (click)="select('edit')">Modifier mes informations</button></div>
+      }
+    }
+
+    <!-- 2. Modification du profil -->
+    @case ('edit') {
+      <form class="stack" (ngSubmit)="saveProfile()">
+        <div class="form-grid">
+          <label class="field">Nom complet *<input name="fullName" [(ngModel)]="form.fullName" required maxlength="100"></label>
+          <label class="field">Email<input [value]="u?.email" disabled></label>
+          <label class="field">Téléphone<input name="phone" [(ngModel)]="form.phone" placeholder="+33 6 00 00 00 00"></label>
+          <label class="field">Entreprise<input name="company" [(ngModel)]="form.company"></label>
+          <label class="field">Fonction<input name="jobTitle" [(ngModel)]="form.jobTitle" placeholder="ex. Responsable informatique"></label>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit" [disabled]="saving()">Enregistrer</button>
+          <button class="btn ghost" type="button" (click)="resetForm()">Annuler</button>
+        </div>
+      </form>
+    }
+
+    <!-- 3. Sécurité du compte -->
+    @case ('security') {
+      <div class="grid grid-2">
+        <div class="stack">
+          @if (security(); as s) {
+            <div class="row">
+              <cg-score-gauge [value]="s.score" caption="Sécurité du compte" [size]="130" />
+              <div class="stack">
+                <span>Mot de passe modifié : <strong>{{ s.passwordChangedAt ? (s.passwordChangedAt | date:'mediumDate') : 'jamais' }}</strong></span>
+                <span>2FA : <strong>{{ s.twoFactorEnabled ? 'activée' : 'désactivée' }}</strong></span>
+              </div>
+            </div>
+            @if (s.recommendations.length) {
+              <div>
+                <h3>Recommandations</h3>
+                <ul class="bullets small">@for (r of s.recommendations; track r) { <li>{{ r }}</li> }</ul>
+              </div>
+            }
+          }
+          <div class="switch">
+            <div><strong>Authentification à deux facteurs</strong><br><span class="small muted">Protège votre compte même si votre mot de passe est volé.</span></div>
+            <button class="btn sm" type="button" [class.secondary]="u?.twoFactorEnabled" [disabled]="saving()"
+                    (click)="toggle2fa(!u?.twoFactorEnabled)">{{ u?.twoFactorEnabled ? 'Désactiver' : 'Activer' }}</button>
+          </div>
+        </div>
+        <form class="stack" (ngSubmit)="changePassword()">
+          <h3>Changer le mot de passe</h3>
+          <label class="field">Mot de passe actuel<input type="password" name="cur" [(ngModel)]="pwd.current" required autocomplete="current-password"></label>
+          <label class="field">Nouveau mot de passe<input type="password" name="new" [(ngModel)]="pwd.next" required autocomplete="new-password"></label>
+          <label class="field">Confirmation<input type="password" name="conf" [(ngModel)]="pwd.confirm" required autocomplete="new-password"></label>
+          <small class="muted">8 caractères minimum, avec majuscule, minuscule et chiffre.</small>
+          <div><button class="btn" type="submit" [disabled]="saving()">Mettre à jour</button></div>
+        </form>
+      </div>
+      @if (security(); as s) {
+        <div>
+          <h3>Historique de sécurité</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Événement</th><th>Détail</th><th>Date</th></tr></thead>
+              <tbody>
+                @for (h of s.history; track h.id) {
+                  <tr><td><span class="row" style="gap:8px"><cg-icon [name]="ACTIVITY_ICONS[h.type] ?? 'activity'" [size]="15" class="accent" />{{ h.type | label:ACTIVITY_LABELS }}</span></td><td>{{ h.description }}</td><td>{{ h.createdAt | date:'short' }}</td></tr>
+                } @empty { <tr><td colspan="3" class="empty">Aucun événement</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- 4. Préférences -->
+    @case ('prefs') {
+      <form class="stack" (ngSubmit)="savePreferences()">
+        <div class="form-grid">
+          <label class="field">Langue
+            <select name="language" [(ngModel)]="prefs.language">
+              <option value="fr">Français</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label class="field">Thème
+            <select name="theme" [(ngModel)]="prefs.theme">
+              <option value="dark">Sombre</option>
+              <option value="light">Clair</option>
+            </select>
+          </label>
+        </div>
+        <div>
+          <label class="switch">
+            <span><strong>Notifications par email</strong><br><span class="small muted">Résumé des analyses et des menaces détectées.</span></span>
+            <input type="checkbox" name="en" [(ngModel)]="prefs.emailNotifications">
+          </label>
+          <label class="switch">
+            <span><strong>Alertes de sécurité</strong><br><span class="small muted">Être averti des nouvelles alertes critiques.</span></span>
+            <input type="checkbox" name="an" [(ngModel)]="prefs.alertNotifications">
+          </label>
+        </div>
+        <div><button class="btn" type="submit" [disabled]="saving()">Enregistrer les préférences</button></div>
+      </form>
+    }
+  }
+</div>

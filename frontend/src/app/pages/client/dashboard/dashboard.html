@@ -1,0 +1,109 @@
+<div class="page">
+  <cg-page-header icon="dashboard" path="dashboard" command="status --all"
+                  [title]="'Bonjour ' + (data()?.user?.fullName ?? '')"
+                  subtitle="État de votre sécurité et de vos dernières analyses." />
+
+  @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+
+  @if (data(); as d) {
+    <!-- 1. Statistiques générales -->
+    <div class="grid grid-4">
+      <cg-stat-card icon="mail" [value]="d.stats.emailsAnalyzed" label="Emails analysés" />
+      <cg-stat-card icon="link" [value]="d.stats.urlsChecked" label="URLs vérifiées" />
+      <cg-stat-card icon="alert-triangle" [value]="d.stats.threatsDetected" label="Menaces détectées" />
+      <cg-stat-card icon="siren" [value]="d.stats.openAlerts" label="Alertes ouvertes" />
+    </div>
+
+    <div class="grid grid-3">
+      <!-- 2. Niveau de sécurité -->
+      <section class="card">
+        <div class="card-header"><h2>Niveau de sécurité</h2><cg-icon name="shield" class="accent" /></div>
+        <div class="security card" style="box-shadow:none; border:none; padding:0">
+          <cg-score-gauge [value]="d.securityScore" [caption]="d.securityLevel" />
+          <div class="stack">
+            <strong>{{ levelText() }}</strong>
+            <span class="small muted">Calculé à partir de la sécurité de votre compte ({{ d.accountScore }}/100) et des menaces non traitées.</span>
+            <a routerLink="/profile" class="small row">Renforcer mon compte <cg-icon name="arrow-right" [size]="14" /></a>
+          </div>
+        </div>
+        <div>
+          <h3 style="margin-bottom:10px">Répartition des risques analysés</h3>
+          <cg-risk-distribution [data]="d.riskDistribution" />
+        </div>
+      </section>
+
+      <!-- Activité de la semaine -->
+      <section class="card span-2">
+        <div class="card-header"><h2>Activité des 7 derniers jours</h2></div>
+        <cg-activity-chart [data]="d.weeklyActivity" />
+      </section>
+    </div>
+
+    <!-- Recommandations prioritaires (moteur de recommandation) -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Recommandations prioritaires</h2>
+        <a routerLink="/recommendations" class="small row" style="gap:6px">Plan d'action complet <cg-icon name="arrow-right" [size]="14" /></a>
+      </div>
+      @if (recs(); as list) {
+        <div class="recs">
+          @for (r of list; track r.key; let i = $index) {
+            <a class="reco-tile" [routerLink]="r.link ?? '/recommendations'" [queryParams]="r.linkParams" [style.--sev]="RISK_COLORS[r.level]">
+              <span class="reco-icon"><cg-icon [name]="r.icon" [size]="18" /></span>
+              <span class="stack" style="gap:4px; min-width:0">
+                <span class="mono small muted">#{{ i + 1 }} · priorité {{ r.priority }}</span>
+                <strong>{{ r.title }}</strong>
+                <span class="small muted reco-reason">{{ r.reason }}</span>
+              </span>
+            </a>
+          } @empty {
+            <div class="empty"><cg-icon name="shield-check" [size]="32" class="accent" /><br>Aucune recommandation en attente.</div>
+          }
+        </div>
+      } @else { <div class="loader"><span class="spinner"></span>calcul des recommandations…</div> }
+    </section>
+
+    <div class="grid grid-3">
+      <!-- 3. Activités récentes -->
+      <section class="card">
+        <div class="card-header"><h2>Activités récentes</h2></div>
+        <ul class="clean activity">
+          @for (a of d.recentActivities; track a.id) {
+            <li>
+              <span class="act-icon"><cg-icon [name]="ACTIVITY_ICONS[a.type] ?? 'activity'" [size]="15" /></span>
+              <div>
+                <div class="small">{{ a.description }}</div>
+                <div class="small muted">{{ a.type | label:ACTIVITY_LABELS }} · {{ a.createdAt | date:'short' }}</div>
+              </div>
+            </li>
+          } @empty { <li class="empty">Aucune activité</li> }
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2>Dernières alertes</h2><a routerLink="/alerts" class="small">Tout voir</a></div>
+        <ul class="clean activity">
+          @for (a of d.latestAlerts; track a.id) {
+            <li class="row between">
+              <span class="small">{{ a.title }}</span>
+              <cg-risk-badge [level]="a.severity" />
+            </li>
+          } @empty { <li class="empty">Aucune alerte</li> }
+        </ul>
+      </section>
+
+      <!-- 4. Accès rapide -->
+      <section class="card">
+        <div class="card-header"><h2>Accès rapide</h2></div>
+        <div class="quick">
+          <a routerLink="/email-analyzer"><cg-icon name="mail" [size]="22" /><strong>Analyser un email</strong><small>Détection phishing</small></a>
+          <a routerLink="/url-checker"><cg-icon name="link" [size]="22" /><strong>Vérifier une URL</strong><small>Réputation & risques</small></a>
+          <a routerLink="/vulnerabilities"><cg-icon name="bug" [size]="22" /><strong>Rechercher une CVE</strong><small>Base NVD</small></a>
+          <a routerLink="/mitre"><cg-icon name="target" [size]="22" /><strong>MITRE ATT&amp;CK</strong><small>Tactiques & techniques</small></a>
+        </div>
+      </section>
+    </div>
+  } @else if (!error()) {
+    <div class="loader"><span class="spinner"></span>chargement des données…</div>
+  }
+</div>

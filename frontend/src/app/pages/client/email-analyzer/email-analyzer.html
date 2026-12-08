@@ -1,0 +1,81 @@
+<div class="page">
+  <cg-page-header icon="mail" path="email-analyzer" command="./scan --phishing" title="Email Analyzer"
+                  subtitle="Collez un email suspect : CyberGuard détecte les signes de phishing et d'ingénierie sociale." />
+
+  <div class="grid grid-2">
+    <!-- 1. Soumission des emails -->
+    <form class="card" (ngSubmit)="analyze()">
+      <div class="card-header">
+        <h2>Soumettre un email</h2>
+        <button class="btn ghost sm" type="button" (click)="loadExample()"><cg-icon name="file" [size]="14" />Exemple</button>
+      </div>
+      @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+      <label class="field">Expéditeur<input name="sender" [(ngModel)]="sender" placeholder="ex. service@banque.fr"></label>
+      <label class="field">Objet<input name="subject" [(ngModel)]="subject" placeholder="Objet de l'email"></label>
+      <label class="field">Contenu de l'email *
+        <textarea name="body" [(ngModel)]="body" rows="10" placeholder="Collez ici le texte complet de l'email (y compris les liens)…"></textarea>
+      </label>
+      <div class="row">
+        <!-- 2. Analyse des emails -->
+        <button class="btn" type="submit" [disabled]="loading()">
+          @if (loading()) { <span class="spinner"></span> Analyse en cours… } @else { <cg-icon name="scan" [size]="16" /> Analyser l'email }
+        </button>
+        <button class="btn ghost" type="button" (click)="reset()"><cg-icon name="x" [size]="16" />Effacer</button>
+      </div>
+      <p class="small muted row"><cg-icon name="lock" [size]="14" class="accent" />Le contenu est analysé sur notre serveur et conservé uniquement dans votre historique.</p>
+    </form>
+
+    <!-- 3. Résultats de détection -->
+    <section class="card">
+      <div class="card-header"><h2>Résultat de l'analyse</h2></div>
+      @if (result(); as r) {
+        <div class="row" style="gap: 24px">
+          <cg-score-gauge [value]="r.riskScore" caption="Score de risque" [inverse]="true" />
+          <div class="stack">
+            <div class="row">Verdict : <cg-risk-badge [verdict]="r.verdict" /></div>
+            <div class="row">Niveau de risque : <cg-risk-badge [level]="r.riskLevel" /></div>
+            <span class="small muted">{{ r.subject || '(sans objet)' }} — {{ r.sender || 'expéditeur inconnu' }}</span>
+          </div>
+        </div>
+        <div>
+          <h3>Indicateurs détectés ({{ r.indicators.length }})</h3>
+          <ul class="bullets small">@for (i of r.indicators; track $index) { <li>{{ i }}</li> }</ul>
+        </div>
+        @if (r.extractedLinks.length) {
+          <div>
+            <h3>Liens extraits</h3>
+            <ul class="bullets small mono">@for (l of r.extractedLinks; track $index) { <li>{{ l }}</li> }</ul>
+          </div>
+        }
+        <div>
+          <h3 class="row" style="gap:8px"><cg-icon name="shield-check" [size]="16" />Recommandations</h3>
+          <ul class="bullets small">@for (rec of r.recommendations; track $index) { <li>{{ rec }}</li> }</ul>
+        </div>
+      } @else {
+        <div class="empty"><cg-icon name="radar" [size]="40" [stroke]="1.4" class="accent" /><br>Soumettez un email pour obtenir une évaluation du risque, les indicateurs détectés et des recommandations.</div>
+      }
+    </section>
+  </div>
+
+  <!-- 4. Historique des analyses -->
+  <section class="card">
+    <div class="card-header"><h2>Historique des analyses</h2><span class="muted small">{{ history().length }} analyse(s)</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Objet</th><th>Expéditeur</th><th>Score</th><th>Verdict</th><th></th></tr></thead>
+        <tbody>
+          @for (a of history(); track a.id) {
+            <tr class="clickable" (click)="show(a)">
+              <td>{{ a.createdAt | date:'short' }}</td>
+              <td>{{ a.subject || '(sans objet)' }}</td>
+              <td class="small muted">{{ a.sender || '—' }}</td>
+              <td><strong>{{ a.riskScore }}</strong>/100</td>
+              <td><cg-risk-badge [verdict]="a.verdict" /></td>
+              <td><button class="btn danger sm icon-only" type="button" (click)="remove(a, $event)" title="Supprimer" aria-label="Supprimer"><cg-icon name="trash" [size]="15" /></button></td>
+            </tr>
+          } @empty { <tr><td colspan="6" class="empty">Aucune analyse pour le moment</td></tr> }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,58 @@
+<div class="layout" [class.menu-open]="menuOpen()">
+  <aside class="sidebar">
+    <a class="brand" [routerLink]="auth.homeRoute()">
+      <span class="logo"><cg-icon name="shield-check" [size]="24" /></span>
+      <span>
+        <strong>CYBER<span class="accent">GUARD</span></strong>
+        <small>{{ auth.isAdmin() ? '// console admin' : '// espace client' }}</small>
+      </span>
+    </a>
+
+    <nav>
+      @for (group of nav(); track group.title) {
+        <div class="nav-group">{{ group.title }}</div>
+        @for (item of group.items; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" (click)="menuOpen.set(false)">
+            <cg-icon [name]="item.icon" [size]="18" />
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="status-line"><span class="dot"></span>Système opérationnel</div>
+      <div class="feeds">NVD · PHISHTANK · MITRE</div>
+    </div>
+  </aside>
+
+  @if (menuOpen()) { <div class="overlay" (click)="menuOpen.set(false)"></div> }
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn ghost sm icon-only burger" type="button" (click)="menuOpen.set(!menuOpen())" aria-label="Menu">
+        <cg-icon name="menu" />
+      </button>
+      <div class="sys">
+        <span class="chip-status"><span class="dot"></span>SECURE</span>
+        <span class="mono muted small">{{ now() | date:'HH:mm:ss' }} UTC{{ now() | date:'ZZZZZ' }}</span>
+      </div>
+      <div class="spacer"></div>
+      <div class="user">
+        <div class="avatar">{{ initials() }}</div>
+        <div class="who">
+          <strong>{{ auth.user()?.fullName }}</strong>
+          <small>{{ auth.isAdmin() ? 'root' : 'user' }} · {{ auth.user()?.email }}</small>
+        </div>
+      </div>
+      <button class="btn ghost sm" type="button" (click)="auth.logout()" title="Déconnexion">
+        <cg-icon name="logout" [size]="16" /><span class="hide-sm">Déconnexion</span>
+      </button>
+    </header>
+    <main>
+      <router-outlet />
+    </main>
+  </div>
+
+  <cg-chatbot />
+</div>

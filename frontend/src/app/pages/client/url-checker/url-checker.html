@@ -1,0 +1,87 @@
+<div class="page">
+  <cg-page-header icon="link" path="url-checker" command="./check --reputation" title="URL Security Checker"
+                  subtitle="Vérifiez un lien avant de cliquer : réputation (PhishTank / OpenPhish) et analyse de sa structure." />
+
+  <!-- 1. Soumission des URLs -->
+  <form class="card" (ngSubmit)="check()">
+    @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+    <div class="row">
+      <span class="url-input"><cg-icon name="globe" [size]="18" /><input name="url" [(ngModel)]="url" placeholder="https://exemple.com/page" autocomplete="off" spellcheck="false"></span>
+      <button class="btn" type="submit" [disabled]="loading()">
+        @if (loading()) { <span class="spinner"></span> Vérification… } @else { <cg-icon name="scan" [size]="16" /> Vérifier l'URL }
+      </button>
+    </div>
+    <div class="row small">
+      <span class="muted">Exemples :</span>
+      @for (e of examples; track e) {
+        <button class="chip" type="button" (click)="check(e)">{{ e }}</button>
+      }
+    </div>
+  </form>
+
+  @if (result(); as r) {
+    <div class="grid grid-3">
+      <!-- 3. Évaluation des risques -->
+      <section class="card">
+        <div class="card-header"><h2>Évaluation du risque</h2></div>
+        <div class="row" style="gap: 20px">
+          <cg-score-gauge [value]="r.riskScore" caption="Score de risque" [inverse]="true" [size]="130" />
+          <div class="stack">
+            <cg-risk-badge [verdict]="r.verdict" />
+            <cg-risk-badge [level]="r.riskLevel" />
+          </div>
+        </div>
+        <div class="small mono" style="overflow-wrap:anywhere">{{ r.url }}</div>
+      </section>
+
+      <!-- 2. Vérification de réputation -->
+      <section class="card">
+        <div class="card-header"><h2>Réputation</h2></div>
+        <div class="stack">
+          <div class="row between"><span class="muted">Domaine</span><strong class="mono">{{ r.domain }}</strong></div>
+          <div class="row between"><span class="muted">Réputation</span>
+            <span class="badge"
+                  [style.borderColor]="r.reputation === 'BLACKLISTED' ? 'var(--status-critical)' : r.reputation === 'CLEAN' ? 'var(--status-good)' : 'var(--border)'">
+              <cg-icon [name]="r.reputation === 'BLACKLISTED' ? 'x-octagon' : r.reputation === 'CLEAN' ? 'shield-check' : 'alert-circle'" [size]="13" /> {{ reputationLabels[r.reputation] }}
+            </span>
+          </div>
+          <div class="row between"><span class="muted">Source</span><span>{{ r.reputationSource }}</span></div>
+          <div class="row between"><span class="muted">Chiffrement</span><span class="row" style="gap:6px" [style.color]="r.https ? 'var(--accent)' : 'var(--status-warning)'"><cg-icon [name]="r.https ? 'lock' : 'alert-triangle'" [size]="14" />{{ r.https ? 'HTTPS' : 'HTTP non chiffré' }}</span></div>
+          <div class="row between"><span class="muted">Vérifiée le</span><span>{{ r.createdAt | date:'medium' }}</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header"><h2>Recommandations</h2></div>
+        <ul class="bullets small">@for (rec of r.recommendations; track $index) { <li>{{ rec }}</li> }</ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-header"><h2>Indicateurs détectés ({{ r.indicators.length }})</h2></div>
+      <ul class="bullets small">@for (i of r.indicators; track $index) { <li>{{ i }}</li> }</ul>
+    </section>
+  }
+
+  <!-- 4. Historique des vérifications -->
+  <section class="card">
+    <div class="card-header"><h2>Historique des vérifications</h2><span class="muted small">{{ history().length }} vérification(s)</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Domaine</th><th>URL</th><th>Score</th><th>Verdict</th><th></th></tr></thead>
+        <tbody>
+          @for (c of history(); track c.id) {
+            <tr class="clickable" (click)="show(c)">
+              <td>{{ c.createdAt | date:'short' }}</td>
+              <td class="mono">{{ c.domain }}</td>
+              <td class="small muted mono" style="max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ c.url }}</td>
+              <td><strong>{{ c.riskScore }}</strong>/100</td>
+              <td><cg-risk-badge [verdict]="c.verdict" /></td>
+              <td><button class="btn danger sm icon-only" type="button" (click)="remove(c, $event)" title="Supprimer" aria-label="Supprimer"><cg-icon name="trash" [size]="15" /></button></td>
+            </tr>
+          } @empty { <tr><td colspan="6" class="empty">Aucune vérification pour le moment</td></tr> }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

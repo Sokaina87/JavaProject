@@ -1,0 +1,5 @@
+package com.cyberguard.model;
+
+public enum AttackCategory {
+    PHISHING, MALWARE, RANSOMWARE, DDOS, BRUTE_FORCE, DATA_LEAK, VULNERABILITY_EXPLOIT, SUSPICIOUS_URL, SOCIAL_ENGINEERING
+}

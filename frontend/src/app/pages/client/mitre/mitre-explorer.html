@@ -1,0 +1,82 @@
+<div class="page">
+  <cg-page-header icon="target" path="mitre-attack" command="attack --matrix enterprise" title="MITRE ATT&CK Explorer"
+                  subtitle="Comprenez comment opèrent les attaquants : tactiques, techniques et mesures de protection.">
+    <form class="row" (ngSubmit)="search()">
+      <input name="q" [(ngModel)]="query" placeholder="T1566, phishing, ransomware…" style="width: 260px">
+      <button class="btn" type="submit"><cg-icon name="search" [size]="16" />Rechercher</button>
+    </form>
+  </cg-page-header>
+
+  @if (error()) { <div class="alert-box error"><cg-icon name="alert-triangle" [size]="16" />{{ error() }}</div> }
+
+  <!-- 1. Exploration des tactiques -->
+  <section class="card">
+    <div class="card-header"><h2>Tactiques (cycle d'attaque)</h2><span class="muted small">{{ tactics().length }} tactiques</span></div>
+    <div class="tactics">
+      @for (t of tactics(); track t.id; let i = $index) {
+        <button type="button" class="tactic" [class.active]="selectedTactic()?.id === t.id" (click)="selectTactic(t)" [title]="t.description">
+          <small>{{ i + 1 }} · {{ t.id }}</small>
+          <strong>{{ t.nameFr }}</strong>
+          <small><span class="count">{{ t.techniqueCount }}</span> technique(s)</small>
+        </button>
+      }
+    </div>
+    @if (selectedTactic(); as st) { <p class="small muted">{{ st.description }}</p> }
+  </section>
+
+  <div class="layout">
+    <!-- 2. Exploration des techniques -->
+    <section class="card">
+      <div class="card-header"><h2>{{ listTitle() || 'Techniques' }}</h2></div>
+      <div>
+        @for (t of techniques(); track t.id) {
+          <button type="button" class="tech" [class.active]="details()?.technique?.id === t.id" (click)="openTechnique(t.id)">
+            <span class="mono">{{ t.id }}</span><span>{{ t.name }}</span>
+          </button>
+        } @empty { <div class="empty">Aucune technique</div> }
+      </div>
+    </section>
+
+    <!-- 3. Informations sur les attaques + 4. Mesures de protection -->
+    <section class="card">
+      @if (details(); as d) {
+        @let t = d.technique;
+        <div class="card-header">
+          <div>
+            <span class="mono accent small">{{ t.id }}</span>
+            <h2 style="font-family: var(--font-mono); font-size: 1.15rem">{{ t.name }}</h2>
+          </div>
+          <a class="btn secondary sm" [href]="t.url" target="_blank" rel="noopener"><cg-icon name="external" [size]="14" />attack.mitre.org</a>
+        </div>
+        <div class="row small">
+          @for (ta of d.tactics; track ta.id) { <span class="badge accent"><cg-icon name="crosshair" [size]="12" />{{ ta.nameFr ?? ta.name }}</span> }
+          @for (p of t.platforms; track p) { <span class="badge cyan">{{ p }}</span> }
+        </div>
+        <div>
+          <h3 class="row" style="gap:8px"><cg-icon name="skull" [size]="16" />Description de l'attaque</h3>
+          <p class="small" style="white-space: pre-line">{{ t.description }}</p>
+        </div>
+        @if (t.examples.length) {
+          <div>
+            <h3 class="row" style="gap:8px"><cg-icon name="zap" [size]="16" />Exemples réels</h3>
+            <ul class="bullets small">@for (e of t.examples; track $index) { <li>{{ e }}</li> }</ul>
+          </div>
+        }
+        @if (t.detection) {
+          <div>
+            <h3 class="row" style="gap:8px"><cg-icon name="eye" [size]="16" />Détection</h3>
+            <p class="small" style="white-space: pre-line">{{ t.detection }}</p>
+          </div>
+        }
+        <div>
+          <h3 class="row" style="gap:8px"><cg-icon name="shield-check" [size]="16" />Mesures de protection</h3>
+          <ul class="bullets small">
+            @for (m of t.mitigations; track $index) { <li>{{ m }}</li> } @empty { <li class="muted">Aucune mesure référencée</li> }
+          </ul>
+        </div>
+      } @else {
+        <div class="empty"><cg-icon name="crosshair" [size]="40" [stroke]="1.4" class="accent" /><br>Sélectionnez une technique pour afficher ses détails.</div>
+      }
+    </section>
+  </div>
+</div>
